@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>לוח שבתות משפחתי</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #065f46;
+      --ok-soft: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(246, 244, 239, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 14px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 1.2rem; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, select, textarea {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      padding: 8px 11px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.active { background: var(--accent-soft); color: var(--accent); border-color: #93c5fd; }
+    main { padding: 14px; }
+    .counts {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .chip {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+    .list { display: grid; gap: 8px; }
+    .row {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 12px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .parasha { font-weight: 700; font-size: 1rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .assigned {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .assigned.empty { background: #f3f4f6; color: var(--muted); font-weight: 500; }
+    .picker {
+      display: none;
+      margin-top: 10px;
+      background: var(--card);
+      border: 1px solid #93c5fd;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .picker.open { display: block; }
+    .picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    .backup-box {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: none;
+    }
+    .backup-box.open { display: block; }
+    textarea { width: 100%; min-height: 120px; margin-top: 8px; direction: ltr; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>לוח שבתות משפחתי</h1>
+      <div class="toolbar">
+        <button id="btn8" class="active" type="button">8 שבתות</button>
+        <button id="btnAll" type="button">כל השנה</button>
+        <button id="btnCopy" class="primary" type="button">העתק לוואטסאפ</button>
+        <button id="btnBackup" type="button">גיבוי / שחזור</button>
+        <button id="btnReset" type="button">איפוס לברירת מחדל</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="counts" class="counts" aria-label="ספירת שיבוצים"></div>
+    <div id="picker" class="picker" aria-live="polite"></div>
+    <div id="list" class="list"></div>
+
+    <div id="backupBox" class="backup-box">
+      <strong>גיבוי ושחזור JSON</strong>
+      <div class="toolbar" style="margin-top:8px;">
+        <button id="btnExport" type="button">ייצוא</button>
+        <button id="btnImport" type="button">ייבוא</button>
+      </div>
+      <textarea id="backupText" placeholder='{"ויחי":"אריאל ורות",...}'></textarea>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const COUPLES = [
+      "אריק וחגית",
+      "שמואל ואורנה",
+      "חיים ודסי",
+      "דודו ונירית",
+      "ירוחם ואיילת",
+      "אריאל ורות",
+      "משה ואבישג"
+    ];
+
+    const DEFAULT_ASSIGNMENTS = {
+      "ויחי": "אריאל ורות",
+      "פקודי": ""
+    };
+
+    const SHABBATOT = [
+      { parasha: "ויחי", date: "שבט" },
+      { parasha: "שמות", date: "שבט" },
+      { parasha: "וארא", date: "שבט" },
+      { parasha: "בא", date: "שבט" },
+      { parasha: "בשלח", date: "שבט" },
+      { parasha: "יתרו", date: "שבט" },
+      { parasha: "משפטים", date: "אדר א'" },
+      { parasha: "תרומה", date: "אדר א'" },
+      { parasha: "תצוה", date: "אדר א'" },
+      { parasha: "כי תשא", date: "אדר א'" },
+      { parasha: "ויקהל", date: "אדר ב'" },
+      { parasha: "פקודי", date: "ד' אדר ב' (13.3)" },
+      { parasha: "ויקרא", date: "אדר ב'" },
+      { parasha: "צו", date: "ניסן" },
+      { parasha: "שמיני", date: "ניסן" },
+      { parasha: "תזריע", date: "ניסן" },
+      { parasha: "מצורע", date: "ניסן" },
+      { parasha: "אחרי מות", date: "אייר" },
+      { parasha: "קדושים", date: "אייר" },
+      { parasha: "אמור", date: "אייר" },
+      { parasha: "בהר", date: "סיוון" },
+      { parasha: "בחוקותי", date: "סיוון" }
+    ];
+
+    const STORAGE_KEY = "shabbat_hosting_v1";
+    let showAll = false;
+    let selectedParasha = null;
+    let assignments = loadAssignments();
+
+    function loadAssignments() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_ASSIGNMENTS };
+        return { ...DEFAULT_ASSIGNMENTS, ...JSON.parse(raw) };
+      } catch {
+        return { ...DEFAULT_ASSIGNMENTS };
+      }
+    }
+
+    function saveAssignments() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(assignments));
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function renderCounts() {
+      const counts = Object.fromEntries(COUPLES.map(c => [c, 0]));
+      for (const s of SHABBATOT) {
+        const who = assignments[s.parasha];
+        if (who && counts[who] !== undefined) counts[who]++;
+      }
+      const box = document.getElementById("counts");
+      box.innerHTML = COUPLES.map(c =>
+        `<span class="chip">${c}: <strong>${counts[c]}</strong></span>`
+      ).join("");
+    }
+
+    function renderPicker() {
+      const box = document.getElementById("picker");
+      if (!selectedParasha) {
+        box.classList.remove("open");
+        box.innerHTML = "";
+        return;
+      }
+      const current = assignments[selectedParasha] || "";
+      box.classList.add("open");
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>שיבוץ לשבת ${selectedParasha}</strong>
+          <button type="button" id="closePicker">סגור</button>
+        </div>
+        <div class="picker-grid">
+          ${COUPLES.map(c => `
+            <button type="button" class="${current === c ? "active" : ""}" data-couple="${c}">${c}</button>
+          `).join("")}
+          <button type="button" data-couple="">ללא שיבוץ</button>
+        </div>
+      `;
+      box.querySelector("#closePicker").onclick = () => {
+        selectedParasha = null;
+        renderPicker();
+      };
+      box.querySelectorAll("[data-couple]").forEach(btn => {
+        btn.onclick = () => {
+          assignments[selectedParasha] = btn.dataset.couple;
+          saveAssignments();
+          selectedParasha = null;
+          render();
+          toast("השיבוץ נשמר");
+        };
+      });
+    }
+
+    function renderList() {
+      const items = showAll ? SHABBATOT : SHABBATOT.slice(0, 8);
+      const list = document.getElementById("list");
+      list.innerHTML = items.map(s => {
+        const who = assignments[s.parasha] || "";
+        return `
+          <div class="row">
+            <div>
+              <div class="parasha">שבת ${s.parasha}</div>
+              <div class="meta">${s.date}</div>
+              <div class="assigned ${who ? "" : "empty"}">${who || "טרם שובץ"}</div>
+            </div>
+            <button type="button" data-parasha="${s.parasha}">שבץ</button>
+          </div>
+        `;
+      }).join("");
+      list.querySelectorAll("[data-parasha]").forEach(btn => {
+        btn.onclick = () => {
+          selectedParasha = btn.dataset.parasha;
+          renderPicker();
+          document.getElementById("picker").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        };
+      });
+    }
+
+    function render() {
+      document.getElementById("btn8").classList.toggle("active", !showAll);
+      document.getElementById("btnAll").classList.toggle("active", showAll);
+      renderCounts();
+      renderPicker();
+      renderList();
+    }
+
+    document.getElementById("btn8").onclick = () => { showAll = false; render(); };
+    document.getElementById("btnAll").onclick = () => { showAll = true; render(); };
+
+    document.getElementById("btnCopy").onclick = async () => {
+      const items = showAll ? SHABBATOT : SHABBATOT.slice(0, 8);
+      const text = items.map(s =>
+        `• ${s.parasha} (${s.date}): ${assignments[s.parasha] || "טרם שובץ"}`
+      ).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("הרשימה הועתקה לוואטסאפ");
+      } catch {
+        toast("לא ניתן להעתיק אוטומטית בדפדפן זה");
+      }
+    };
+
+    document.getElementById("btnBackup").onclick = () => {
+      const box = document.getElementById("backupBox");
+      box.classList.toggle("open");
+      if (box.classList.contains("open")) {
+        document.getElementById("backupText").value = JSON.stringify(assignments, null, 2);
+      }
+    };
+
+    document.getElementById("btnExport").onclick = () => {
+      document.getElementById("backupText").value = JSON.stringify(assignments, null, 2);
+      toast("גיבוי מוכן להעתקה");
+    };
+
+    document.getElementById("btnImport").onclick = () => {
+      try {
+        const parsed = JSON.parse(document.getElementById("backupText").value);
+        assignments = { ...DEFAULT_ASSIGNMENTS, ...parsed };
+        saveAssignments();
+        render();
+        toast("הגיבוי שוחזר");
+      } catch {
+        toast("JSON לא תקין");
+      }
+    };
+
+    document.getElementById("btnReset").onclick = () => {
+      assignments = { ...DEFAULT_ASSIGNMENTS };
+      saveAssignments();
+      render();
+      toast("אופס לברירת מחדל");
+    };
+
+    render();
+  </script>
+</body>
+</html>
