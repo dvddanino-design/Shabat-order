@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>לוח שבתות משפחתי</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #065f46;
+      --ok-soft: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(246, 244, 239, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 14px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 1.2rem; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, select, textarea {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      padding: 8px 11px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.active { background: var(--accent-soft); color: var(--accent); border-color: #93c5fd; }
+    main { padding: 14px; }
+    .counts {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .chip {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+    .list { display: grid; gap: 8px; }
+    .row {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 12px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .row.past { opacity: 0.62; }
+    .parasha { font-weight: 700; font-size: 1rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .assigned {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .assigned.empty { background: #f3f4f6; color: var(--muted); font-weight: 500; }
+    .picker {
+      display: none;
+      margin-top: 10px;
+      background: var(--card);
+      border: 1px solid #93c5fd;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .picker.open { display: block; }
+    .picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+    .backup-box {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: none;
+    }
+    .backup-box.open { display: block; }
+    textarea { width: 100%; min-height: 120px; margin-top: 8px; direction: ltr; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>לוח שבתות משפחתי</h1>
+      <div class="toolbar">
+        <button id="btn8" class="active" type="button">8 השבתות הקרובות</button>
+        <button id="btnAll" type="button">כל השנה</button>
+        <button id="btnCopy" class="primary" type="button">העתק לוואטסאפ</button>
+        <button id="btnBackup" type="button">גיבוי / שחזור</button>
+        <button id="btnReset" type="button">איפוס לברירת מחדל</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="counts" class="counts" aria-label="ספירת שיבוצים"></div>
+    <div id="picker" class="picker" aria-live="polite"></div>
+    <div id="list" class="list"></div>
+
+    <div id="backupBox" class="backup-box">
+      <strong>גיבוי ושחזור JSON</strong>
+      <div class="toolbar" style="margin-top:8px;">
+        <button id="btnExport" type="button">ייצוא</button>
+        <button id="btnImport" type="button">ייבוא</button>
+      </div>
+      <textarea id="backupText" placeholder='{"2027-01-02":"אריאל ורות",...}'></textarea>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const COUPLES = [
+      "אריק וחגית",
+      "שמואל ואורנה",
+      "חיים ודסי",
+      "דודו ונירית",
+      "ירוחם ואיילת",
+      "אריאל ורות",
+      "משה ואבישג"
+    ];
+
+    const DEFAULT_ASSIGNMENTS = {
+      "ויחי": "אריאל ורות",
+      "פקודי": ""
+    };
+
+    // רשימת שבתות שנתית מלאה לפי רצף שבתות (כולל תאריך לועזי לסינון אוטומטי)
+    const SHABBATOT = [
+      { parasha: "ויחי", date: "י' טבת (26.12)", iso: "2026-12-26" },
+      { parasha: "שמות", date: "י\"ז טבת (02.01)", iso: "2027-01-02" },
+      { parasha: "וארא", date: "כ\"ד טבת (09.01)", iso: "2027-01-09" },
+      { parasha: "בא", date: "ח' שבט (16.01)", iso: "2027-01-16" },
+      { parasha: "בשלח", date: "ט\"ו שבט (23.01)", iso: "2027-01-23" },
+      { parasha: "יתרו", date: "כ\"ב שבט (30.01)", iso: "2027-01-30" },
+      { parasha: "משפטים", date: "כ\"ט שבט (06.02)", iso: "2027-02-06" },
+      { parasha: "תרומה", date: "ו' אדר א' (13.02)", iso: "2027-02-13" },
+      { parasha: "תצוה", date: "י\"ג אדר א' (20.02)", iso: "2027-02-20" },
+      { parasha: "כי תשא", date: "כ' אדר א' (27.02)", iso: "2027-02-27" },
+      { parasha: "ויקהל", date: "כ\"ז אדר א' (06.03)", iso: "2027-03-06" },
+      { parasha: "פקודי", date: "ד' אדר ב' (13.03)", iso: "2027-03-13" },
+      { parasha: "ויקרא", date: "י\"א אדר ב' (20.03)", iso: "2027-03-20" },
+      { parasha: "צו", date: "י\"ח אדר ב' (27.03)", iso: "2027-03-27" },
+      { parasha: "שמיני", date: "כ\"ה אדר ב' (03.04)", iso: "2027-04-03" },
+      { parasha: "תזריע", date: "ג' ניסן (10.04)", iso: "2027-04-10" },
+      { parasha: "מצורע", date: "י' ניסן (17.04)", iso: "2027-04-17" },
+      { parasha: "שבת חול המועד פסח", date: "י\"ז ניסן (24.04)", iso: "2027-04-24" },
+      { parasha: "אחרי מות", date: "כ\"ד ניסן (01.05)", iso: "2027-05-01" },
+      { parasha: "קדושים", date: "א' אייר (08.05)", iso: "2027-05-08" },
+      { parasha: "אמור", date: "ח' אייר (15.05)", iso: "2027-05-15" },
+      { parasha: "בהר", date: "ט\"ו אייר (22.05)", iso: "2027-05-22" },
+      { parasha: "בחוקותי", date: "כ\"ב אייר (29.05)", iso: "2027-05-29" },
+      { parasha: "במדבר", date: "כ\"ט אייר (05.06)", iso: "2027-06-05" },
+      { parasha: "נשא", date: "ז' סיוון (12.06)", iso: "2027-06-12" },
+      { parasha: "בהעלותך", date: "י\"ד סיוון (19.06)", iso: "2027-06-19" },
+      { parasha: "שלח", date: "כ\"א סיוון (26.06)", iso: "2027-06-26" },
+      { parasha: "קרח", date: "כ\"ח סיוון (03.07)", iso: "2027-07-03" },
+      { parasha: "חוקת", date: "ה' תמוז (10.07)", iso: "2027-07-10" },
+      { parasha: "בלק", date: "י\"ב תמוז (17.07)", iso: "2027-07-17" },
+      { parasha: "פינחס", date: "י\"ט תמוז (24.07)", iso: "2027-07-24" },
+      { parasha: "מטות-מסעי", date: "כ\"ו תמוז (31.07)", iso: "2027-07-31" },
+      { parasha: "דברים", date: "ד' אב (07.08)", iso: "2027-08-07" },
+      { parasha: "ואתחנן", date: "י\"א אב (14.08)", iso: "2027-08-14" },
+      { parasha: "עקב", date: "י\"ח אב (21.08)", iso: "2027-08-21" },
+      { parasha: "ראה", date: "כ\"ה אב (28.08)", iso: "2027-08-28" },
+      { parasha: "שופטים", date: "ב' אלול (04.09)", iso: "2027-09-04" },
+      { parasha: "כי תצא", date: "ט' אלול (11.09)", iso: "2027-09-11" },
+      { parasha: "כי תבוא", date: "ט\"ז אלול (18.09)", iso: "2027-09-18" },
+      { parasha: "נצבים-וילך", date: "כ\"ג אלול (25.09)", iso: "2027-09-25" },
+      { parasha: "ראש השנה", date: "א' תשרי (02.10)", iso: "2027-10-02" },
+      { parasha: "האזינו", date: "ח' תשרי (09.10)", iso: "2027-10-09" },
+      { parasha: "סוכות", date: "ט\"ו תשרי (16.10)", iso: "2027-10-16
