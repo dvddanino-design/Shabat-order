@@ -10,7 +10,6 @@
     h1{margin:0 0 10px;font-size:1.25rem}
     .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
     button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #d1d5db;background:#fff;font-weight:600;cursor:pointer}
-    button.primary{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
     button.active{background:#eff6ff;color:#1d4ed8;border-color:#93c5fd}
     .counts{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px}
     .chip{flex:0 0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:999px;padding:5px 10px;font-size:.82rem;white-space:nowrap}
@@ -31,9 +30,6 @@
   <div class="bar">
     <button id="btn8" class="active" type="button">8 השבתות הקרובות</button>
     <button id="btnAll" type="button">כל השנה</button>
-    <button id="btnCopy" class="primary" type="button">העתק לוואטסאפ</button>
-    <button id="btnCopySrc" type="button">העתק קוד מקור</button>
-    <button id="btnReset" type="button">איפוס</button>
   </div>
   <div id="err"></div>
   <div id="counts" class="counts"></div>
@@ -118,15 +114,6 @@
   }
   document.getElementById("btn8").onclick = () => { showAll=false; render(); };
   document.getElementById("btnAll").onclick = () => { showAll=true; render(); };
-  document.getElementById("btnReset").onclick = () => { map={"ויחי":"אריאל ורות"}; save(); render(); };
-  document.getElementById("btnCopy").onclick = async () => {
-    const txt = items().map(s => `• ${s[0]} (${s[1]}): ${map[s[0]]||"טרם שובץ"}`).join("\n");
-    try { await navigator.clipboard.writeText(txt); alert("הועתק לוואטסאפ"); } catch(e){ alert("לא ניתן להעתיק אוטומטית"); }
-  };
-  document.getElementById("btnCopySrc").onclick = async () => {
-    const src = "<!doctype html>\n" + document.documentElement.outerHTML;
-    try { await navigator.clipboard.writeText(src); alert("קוד המקור הועתק"); } catch(e){ alert("לא ניתן להעתיק אוטומטית"); }
-  };
   render();
 })();
 </script>
