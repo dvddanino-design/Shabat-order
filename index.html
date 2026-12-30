@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>לוח שבתות משפחתי</title>
+  <style>
+    body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f6f4ef;color:#1f2937;padding:14px}
+    .wrap{max-width:760px;margin:0 auto}
+    h1{margin:0 0 10px;font-size:1.25rem}
+    .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+    button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #d1d5db;background:#fff;font-weight:600;cursor:pointer}
+    button.primary{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+    button.active{background:#eff6ff;color:#1d4ed8;border-color:#93c5fd}
+    .counts{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px}
+    .chip{flex:0 0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:999px;padding:5px 10px;font-size:.82rem;white-space:nowrap}
+    .row{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:11px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .parasha{font-weight:700}
+    .meta{color:#6b7280;font-size:.85rem}
+    .tag{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;font-size:.85rem;background:#ecfdf5;color:#065f46;font-weight:600}
+    .tag.empty{background:#f3f4f6;color:#6b7280;font-weight:500}
+    .picker{background:#fff;border:1px solid #93c5fd;border-radius:14px;padding:10px;margin-bottom:10px;display:none}
+    .picker.open{display:block}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:8px}
+    #err{color:#991b1b;background:#fef2f2;border:1px solid #fecaca;padding:8px 10px;border-radius:10px;display:none;margin-bottom:10px;font-size:.85rem;direction:ltr;text-align:left}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>לוח שבתות משפחתי</h1>
+  <div class="bar">
+    <button id="btn8" class="active" type="button">8 השבתות הקרובות</button>
+    <button id="btnAll" type="button">כל השנה</button>
+    <button id="btnCopy" class="primary" type="button">העתק לוואטסאפ</button>
+    <button id="btnCopySrc" type="button">העתק קוד מקור</button>
+    <button id="btnReset" type="button">איפוס</button>
+  </div>
+  <div id="err"></div>
+  <div id="counts" class="counts"></div>
+  <div id="picker" class="picker"></div>
+  <div id="list"></div>
+</div>
+<script>
+(function(){
+  const COUPLES = ["אריק וחגית","שמואל ואורנה","חיים ודסי","דודו ונירית","ירוחם ואיילת","אריאל ורות","משה ואבישג"];
+  const SHABBATOT = [
+    ["ויחי","י' טבת (26.12)","2026-12-26"],["שמות","י\"ז טבת (02.01)","2027-01-02"],
+    ["וארא","כ\"ד טבת (09.01)","2027-01-09"],["בא","ח' שבט (16.01)","2027-01-16"],
+    ["בשלח","ט\"ו שבט (23.01)","2027-01-23"],["יתרו","כ\"ב שבט (30.01)","2027-01-30"],
+    ["משפטים","כ\"ט שבט (06.02)","2027-02-06"],["תרומה","ו' אדר א' (13.02)","2027-02-13"],
+    ["תצוה","י\"ג אדר א' (20.02)","2027-02-20"],["כי תשא","כ' אדר א' (27.02)","2027-02-27"],
+    ["ויקהל","כ\"ז אדר א' (06.03)","2027-03-06"],["פקודי","ד' אדר ב' (13.03)","2027-03-13"],
+    ["ויקרא","י\"א אדר ב' (20.03)","2027-03-20"],["צו","י\"ח אדר ב' (27.03)","2027-03-27"],
+    ["שמיני","כ\"ה אדר ב' (03.04)","2027-04-03"],["תזריע","ג' ניסן (10.04)","2027-04-10"],
+    ["מצורע","י' ניסן (17.04)","2027-04-17"],["שבת חול המועד פסח","י\"ז ניסן (24.04)","2027-04-24"],
+    ["אחרי מות","כ\"ד ניסן (01.05)","2027-05-01"],["קדושים","א' אייר (08.05)","2027-05-08"],
+    ["אמור","ח' אייר (15.05)","2027-05-15"],["בהר","ט\"ו אייר (22.05)","2027-05-22"],
+    ["בחוקותי","כ\"ב אייר (29.05)","2027-05-29"],["במדבר","כ\"ט אייר (05.06)","2027-06-05"],
+    ["נשא","ז' סיוון (12.06)","2027-06-12"],["בהעלותך","י\"ד סיוון (19.06)","2027-06-19"],
+    ["שלח","כ\"א סיוון (26.06)","2027-06-26"],["קרח","כ\"ח סיוון (03.07)","2027-07-03"],
+    ["חוקת","ה' תמוז (10.07)","2027-07-10"],["בלק","י\"ב תמוז (17.07)","2027-07-17"],
+    ["פינחס","י\"ט תמוז (24.07)","2027-07-24"],["מטות-מסעי","כ\"ו תמוז (31.07)","2027-07-31"],
+    ["דברים","ד' אב (07.08)","2027-08-07"],["ואתחנן","י\"א אב (14.08)","2027-08-14"],
+    ["עקב","י\"ח אב (21.08)","2027-08-21"],["ראה","כ\"ה אב (28.08)","2027-08-28"],
+    ["שופטים","ב' אלול (04.09)","2027-09-04"],["כי תצא","ט' אלול (11.09)","2027-09-11"],
+    ["כי תבוא","ט\"ז אלול (18.09)","2027-09-18"],["נצבים-וילך","כ\"ג אלול (25.09)","2027-09-25"],
+    ["ראש השנה","א' תשרי (02.10)","2027-10-02"],["האזינו","ח' תשרי (09.10)","2027-10-09"],
+    ["סוכות","ט\"ו תשרי (16.10)","2027-10-16"],["שמחת תורה","כ\"ב תשרי (23.10)","2027-10-23"],
+    ["בראשית","כ\"ט תשרי (30.10)","2027-10-30"],["נח","ו' חשוון (06.11)","2027-11-06"],
+    ["לך לך","י\"ג חשוון (13.11)","2027-11-13"],["וירא","כ' חשוון (20.11)","2027-11-20"],
+    ["חיי שרה","כ\"ז חשוון (27.11)","2027-11-27"],["תולדות","ד' כסלו (04.12)","2027-12-04"],
+    ["ויצא","י\"א כסלו (11.12)","2027-12-11"],["וישלח","י\"ח כסלו (18.12)","2027-12-18"],
+    ["וישב","כ\"ה כסלו (25.12)","2027-12-25"],["מקץ","ב' טבת (01.01)","2028-01-01"]
+  ];
+  let showAll = false, selected = null;
+  let map = {"ויחי":"אריאל ורות"};
+  try {
+    const saved = JSON.parse(localStorage.getItem("shabat_v3") || "null");
+    if (saved && typeof saved === "object") map = Object.assign(map, saved);
+  } catch(e){}
+  function save(){ try{ localStorage.setItem("shabat_v3", JSON.stringify(map)); }catch(e){} }
+  function today(){
+    const d = new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function items(){
+    if (showAll) return SHABBATOT;
+    const t = today();
+    const up = SHABBATOT.filter(x => x[2] >= t);
+    return (up.length ? up : SHABBATOT).slice(0,8);
+  }
+  function render(){
+    try {
+      document.getElementById("btn8").classList.toggle("active", !showAll);
+      document.getElementById("btnAll").classList.toggle("active", showAll);
+      const counts = Object.fromEntries(COUPLES.map(c => [c,0]));
+      SHABBATOT.forEach(s => { const w = map[s[0]]; if (w && counts[w] !== undefined) counts[w]++; });
+      document.getElementById("counts").innerHTML = COUPLES.map(c => `<span class="chip">${c}: <b>${counts[c]}</b></span>`).join("");
+      const pk = document.getElementById("picker");
+      if (!selected) { pk.className = "picker"; pk.innerHTML = ""; }
+      else {
+        pk.className = "picker open";
+        pk.innerHTML = `<b>שיבוץ לשבת ${selected}</b><div class="grid">` +
+          COUPLES.map(c => `<button type="button" class="${map[selected]===c?"active":""}" data-c="${c}">${c}</button>`).join("") +
+          `<button type="button" data-c="">ללא שיבוץ</button></div>`;
+        pk.querySelectorAll("button").forEach(b => b.onclick = () => { map[selected]=b.dataset.c; save(); selected=null; render(); });
+      }
+      document.getElementById("list").innerHTML = items().map(s => {
+        const w = map[s[0]] || "";
+        return `<div class="row"><div><div class="parasha">שבת ${s[0]}</div><div class="meta">${s[1]}</div><div class="tag ${w?"":"empty"}">${w||"טרם שובץ"}</div></div><button type="button" data-p="${s[0]}">שבץ</button></div>`;
+      }).join("");
+      document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { selected=b.dataset.p; render(); });
+    } catch(e){
+      const el = document.getElementById("err");
+      el.style.display = "block";
+      el.textContent = String(e);
+    }
+  }
+  document.getElementById("btn8").onclick = () => { showAll=false; render(); };
+  document.getElementById("btnAll").onclick = () => { showAll=true; render(); };
+  document.getElementById("btnReset").onclick = () => { map={"ויחי":"אריאל ורות"}; save(); render(); };
+  document.getElementById("btnCopy").onclick = async () => {
+    const txt = items().map(s => `• ${s[0]} (${s[1]}): ${map[s[0]]||"טרם שובץ"}`).join("\n");
+    try { await navigator.clipboard.writeText(txt); alert("הועתק לוואטסאפ"); } catch(e){ alert("לא ניתן להעתיק אוטומטית"); }
+  };
+  document.getElementById("btnCopySrc").onclick = async () => {
+    const src = "<!doctype html>\n" + document.documentElement.outerHTML;
+    try { await navigator.clipboard.writeText(src); alert("קוד המקור הועתק"); } catch(e){ alert("לא ניתן להעתיק אוטומטית"); }
+  };
+  render();
+})();
+</script>
+</body>
+</html>
